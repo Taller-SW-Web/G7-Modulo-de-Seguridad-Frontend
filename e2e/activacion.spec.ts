@@ -34,5 +34,6 @@ test('enlace vencido: responde 410 y muestra el aviso de 72 horas', async ({ pag
   expect((await activacion).status()).toBe(410)
 
   await expect(page.getByRole('alert')).toContainText('Este enlace venció')
-  await expect(page.getByRole('alert')).toContainText('durar 72 horas')
+  // El mensaje completo vive en ActivacionCuentaPage (`aviso.vencido`).
+  await expect(page.getByRole('alert')).toContainText('duran 72 horas')
 })

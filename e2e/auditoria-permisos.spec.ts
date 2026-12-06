@@ -2,7 +2,10 @@
 // `auditoria.ver` abre el panel; CLIENTE y VENDEDOR se quedan en el guard sin
 // llegar a pedir datos. Mientras DAV-02 siga sin fusionar el SPA redirige la ruta
 // al destino por defecto, así que la comprobación barata de `beforeAll` (CLIENTE
-// no pide segundo factor) decide si el archivo tiene algo que verificar.
+// no pide segundo factor) decide si el archivo tiene algo que verificar: espera
+// el heading del panel o la redirección del catch-all, porque leer la URL justo
+// después del `pushState` corre antes de que React Router decida y da falso
+// positivo (el test de admin llegó a ejecutarse y falló sin la ruta).
 import { expect, test, type Page } from '@playwright/test'
 import {
   CORREO_CLIENTE,
@@ -27,7 +30,11 @@ test.beforeAll(async ({ browser }) => {
     await iniciarSesion(pagina, CORREO_CLIENTE, contrasenaDeFixtures())
     await esperarDestinoTrasSesion(pagina, '/mi-cuenta')
     await navegarEnSpa(pagina, '/admin/auditoria')
-    rutaAuditoria = pagina.url().endsWith('/admin/auditoria')
+    const panel = pagina.getByRole('heading', { name: 'Auditoría' })
+    rutaAuditoria = await Promise.race([
+      panel.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true),
+      pagina.waitForURL(/\/mi-cuenta$/, { timeout: 10_000 }).then(() => false),
+    ]).catch(() => false)
   } finally {
     await contexto.close()
   }
