@@ -15,6 +15,7 @@ import type {
   NuevaDireccion,
   OtpEnviado,
   PaginaActividad,
+  PaginaAuditoria,
   PaginaUsuarios,
   PoliticaPassword,
   ScopeCatalogo,
@@ -99,6 +100,8 @@ export function crearApi(cliente: ClienteHttp) {
       }),
     actividadPropia: (pagina: number, signal?: AbortSignal) =>
       cliente.request<PaginaActividad>(`/auth/me/actividad?pagina=${pagina}&tamano=20`, { signal }),
+    consultarAuditoria: (filtros: URLSearchParams, signal?: AbortSignal) =>
+      cliente.request<PaginaAuditoria>(`/auditoria?${filtros.toString()}`, { signal }),
     actualizarPerfilPropio: (id: string, cambios: { nombres?: string; apellidos?: string; celular?: string }) =>
       cliente.request<Usuario>(`/usuarios/${encodeURIComponent(id)}/atributos`, { method: 'PATCH', body: cambios }),
     // FEAT-04-T6: edición administrativa (atributos.editar). null deja el dato sin registrar.

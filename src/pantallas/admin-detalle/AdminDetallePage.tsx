@@ -8,6 +8,8 @@ import { Link, useParams } from 'react-router'
 import type { Api } from '../../shared/api'
 import { ApiError, mensajeDeError } from '../../shared/errores'
 import { COLOR_ESTADO, textoEstado, textoVencimiento } from '../../shared/etiquetas'
+import { PERMISO_VER_AUDITORIA } from '../../shared/navegacion'
+import { useSesion } from '../../shared/sesion'
 import type { Usuario } from '../../shared/tipos'
 import { SeccionRoles } from './SeccionRoles'
 import { AccionesBaja } from './AccionesBaja'
@@ -33,6 +35,7 @@ function Dato({ etiqueta, valor, nota }: { etiqueta: string; valor?: string | nu
 }
 
 export function AdminDetallePage({ api }: { api: Api }) {
+  const { tienePermiso } = useSesion()
   const { id = '' } = useParams()
   const [carga, setCarga] = useState<Carga>({ tipo: 'cargando' })
   const [version, setVersion] = useState(0)
@@ -154,6 +157,11 @@ export function AdminDetallePage({ api }: { api: Api }) {
         <SeccionRoles api={api} usuario={usuario} onActualizado={recargar} />
         <AccionesBloqueo key={usuario.id} api={api} usuario={usuario} onActualizado={recargar} />
         <AccionesBaja key={`baja-${usuario.id}`} api={api} usuario={usuario} onActualizado={recargar} />
+        {tienePermiso(PERMISO_VER_AUDITORIA) && (
+          <Anchor component={Link} to={`/admin/auditoria?objetivoUsuarioId=${encodeURIComponent(usuario.id)}`}>
+            Ver todo en auditoría
+          </Anchor>
+        )}
       </Stack>
     </Container>
   )

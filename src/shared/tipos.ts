@@ -188,6 +188,14 @@ export interface PaginaActividad {
   total: number
 }
 
+export interface RegistroAuditoria extends RegistroActividad {
+  detalle?: Record<string, unknown> | null
+}
+
+export interface PaginaAuditoria extends Omit<PaginaActividad, 'registros'> {
+  registros: RegistroAuditoria[]
+}
+
 // FEAT-14 / SPEC-19: clientes técnicos (contrato v2). Nunca llega el hash; el
 // secreto solo viene en la respuesta del alta y de la rotación.
 export interface ScopeAsignado {
