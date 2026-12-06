@@ -4,11 +4,16 @@
 //
 // El receptor se habla por su API HTTP (compatible con Mailpit:
 // GET /api/v1/messages y GET /api/v1/message/{id}); la URL es E2E_CORREO_API.
+import { execFile } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
+import { promisify } from 'node:util'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 
 /** Cuentas fixture del backend (`g7.fixtures.cuentas.*`), dominio @fixtures.g7.test. */
 export const CORREO_CLIENTE = process.env.E2E_CORREO_CLIENTE ?? 'cliente.a@fixtures.g7.test'
 export const CORREO_ADMIN = process.env.E2E_CORREO_ADMIN ?? 'admin@fixtures.g7.test'
+/** VENDEDOR: tiene `cliente.registrar`/`cliente.buscar`, pero ni `usuario.ver` ni `auditoria.ver`. */
+export const CORREO_VENDEDOR = process.env.E2E_CORREO_VENDEDOR ?? 'vendedor.v@fixtures.g7.test'
 
 const API_CORREO = (process.env.E2E_CORREO_API || 'http://localhost:8025').replace(/\/+$/, '')
 
@@ -127,4 +132,82 @@ export async function esperarCodigoOtp(
     await new Promise((resolver) => setTimeout(resolver, 500))
   }
   throw new Error(`No llegó el OTP a ${destinatario} en ${API_CORREO}: ${ultimo}.`)
+}
+
+/**
+ * Inicio de sesión de administración completa (FRONT-04): el rol de gestión exige
+ * segundo factor y el código llega al receptor de correo de pruebas.
+ */
+export async function iniciarSesionAdministrador(page: Page, solicitud: APIRequestContext): Promise<void> {
+  const anteriores = await idsDeCorreos(solicitud)
+  await iniciarSesion(page, CORREO_ADMIN, contrasenaDeFixtures())
+  await expect(page).toHaveURL(/\/otp/)
+  const codigo = await esperarCodigoOtp(solicitud, CORREO_ADMIN, anteriores)
+  await page.getByLabel('Dígito 1 de 6', { exact: true }).pressSequentially(codigo, { delay: 40 })
+  // Sin esta espera navegar con la sesión aún sin abrir saltaría al login.
+  await esperarDestinoTrasSesion(page, '/admin/usuarios')
+}
+
+const ejecutarPsql = promisify(execFile)
+
+/** UUID de la cuenta fixture A. `token_un_uso` no tiene FK, pero se usa una cuenta real por si la añaden. */
+const CUENTA_FIXTURE = '00000000-0000-4000-8000-00000000f00a'
+
+/** Conexión de `psql`: las PG* del job aislado, con los defectos de `e2e/stack.yml`. */
+function variablesPsql(): Record<string, string> {
+  return {
+    PGHOST: process.env.PGHOST ?? '127.0.0.1',
+    PGPORT: process.env.PGPORT ?? process.env.E2E_DB_PUERTO ?? '5432',
+    PGUSER: process.env.PGUSER ?? process.env.E2E_DB_USUARIO ?? 'auth_e2e',
+    PGPASSWORD: process.env.PGPASSWORD ?? process.env.E2E_DB_CLAVE ?? 'auth_e2e',
+    PGDATABASE: process.env.PGDATABASE ?? process.env.E2E_DB ?? 'auth_e2e',
+  }
+}
+
+function primerRenglon(error: unknown): string {
+  if (error && typeof error === 'object' && 'stderr' in error) {
+    const salida = String(error.stderr ?? '').trim()
+    if (salida) return salida.split('\n')[0]
+  }
+  return error instanceof Error ? error.message : String(error)
+}
+
+export type FixtureEnlace =
+  | { creado: true; token: string }
+  | { creado: false; motivo: string }
+
+/**
+ * Enlace de activación ya vencido (H6-JLL-01). La SPA no puede fabricarlo sola:
+ * el backend emite con 72 h de vigencia y reemitir marca el anterior como
+ * usado —`ENLACE_YA_USADO`—, nunca como vencido. Se inserta el hash SHA-256 de un
+ * valor claro generado aquí; `TokenVerificacion.vigenteEn` lo rechaza y el
+ * controlador responde 410 `ENLACE_EXPIRADO`.
+ *
+ * Requiere `psql` y las variables PG*: el job «E2E Playwright en entorno aislado»
+ * las define; en local, las de `e2e/stack.yml`. Sin ellas devuelve `motivo` y el
+ * caso se omite en lugar de fallar.
+ */
+export async function enlaceActivacionVencido(): Promise<FixtureEnlace> {
+  const token = randomBytes(32).toString('base64url')
+  const hash = createHash('sha256').update(token, 'utf8').digest('hex')
+  if (!/^[0-9a-f]{64}$/.test(hash)) return { creado: false, motivo: `Hash de token inesperado: ${hash}` }
+
+  // `ck_token_un_uso_expiracion` exige expiracion > creado_en: ambas en el pasado,
+  // con la expiración más reciente, para que el enlace exista y esté vencido.
+  const sql = [
+    'INSERT INTO token_un_uso (proposito, usuario_id, hash_token, expiracion, usado, creado_en)',
+    `VALUES ('ACTIVACION', '${CUENTA_FIXTURE}', '${hash}',`,
+    "        now() - interval '1 day', false, now() - interval '3 days');",
+  ].join(' ')
+
+  try {
+    await ejecutarPsql(
+      'psql',
+      ['-X', '-v', 'ON_ERROR_STOP=1', '-q', '-c', sql],
+      { env: { ...process.env, ...variablesPsql() }, timeout: 15_000 },
+    )
+  } catch (error) {
+    return { creado: false, motivo: `No se pudo crear el enlace vencido en la BD de pruebas: ${primerRenglon(error)}` }
+  }
+  return { creado: true, token }
 }
