@@ -5,6 +5,7 @@ export const PERMISO_CREAR_USUARIOS = 'usuario.crear'
 export const PERMISO_ASIGNAR_ROL = 'rol.asignar'
 export const PERMISO_EDITAR_ATRIBUTOS = 'atributos.editar'
 export const PERMISO_GESTIONAR_INTEGRACION = 'integracion.gestionar'
+export const PERMISO_VER_AUDITORIA = 'auditoria.ver'
 
 /** Administración si hay permiso; si no, Mi cuenta. */
 export function destinoPorDefecto(permisos: readonly string[]): string {

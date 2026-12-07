@@ -2,7 +2,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import type { Api } from './shared/api'
 import { Marco } from './shared/Marco'
-import { PERMISO_CREAR_USUARIOS, PERMISO_GESTIONAR_INTEGRACION, PERMISO_VER_USUARIOS } from './shared/navegacion'
+import { PERMISO_CREAR_USUARIOS, PERMISO_GESTIONAR_INTEGRACION, PERMISO_VER_AUDITORIA, PERMISO_VER_USUARIOS } from './shared/navegacion'
 import { RutaAdmin, RutaAutenticada, RutaPublica } from './shared/rutas'
 import { LoginPage } from './pantallas/login/LoginPage'
 import { OtpPage } from './pantallas/otp/OtpPage'
@@ -13,6 +13,7 @@ import { ActividadPage } from './pantallas/actividad/ActividadPage'
 import { AdminListadoPage } from './pantallas/admin-listado/AdminListadoPage'
 import { AdminDetallePage } from './pantallas/admin-detalle/AdminDetallePage'
 import { AdminAltaPage } from './pantallas/admin-alta/AdminAltaPage'
+import { AdminAuditoriaPage } from './pantallas/admin-auditoria/AdminAuditoriaPage'
 import { ActivacionCuentaPage } from './pantallas/activacion/ActivacionCuentaPage'
 import { ClientesTecnicosPage } from './pantallas/admin-clientes-tecnicos/ClientesTecnicosPage'
 import { RecuperacionPage } from './pantallas/recuperacion/RecuperacionPage'
@@ -65,6 +66,14 @@ export function Rutas({ api }: { api: Api }) {
           </RutaAutenticada>
         }
       >
+        <Route
+          path="/admin/auditoria"
+          element={
+            <RutaAdmin permiso={PERMISO_VER_AUDITORIA}>
+              <AdminAuditoriaPage api={api} />
+            </RutaAdmin>
+          }
+        />
         <Route path="/mi-cuenta" element={<MiCuentaPage api={api} />} />
         <Route path="/mi-cuenta/contrasena" element={<CambiarContrasenaPage api={api} />} />
         <Route path="/mi-cuenta/actividad" element={<ActividadPage api={api} />} />
