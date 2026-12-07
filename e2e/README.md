@@ -21,21 +21,20 @@ FRONT-01 y FRONT-04; en H6, `plan/hito-6/` y
 | `ruta de administración con sesión de CLIENTE…` | FRONT-00 UI-00.6 | Alerta de permiso sin ninguna llamada a `GET /usuarios` |
 | `enlace incompleto: sin token…` | SPEC-03 RF-03.5 | Aviso de enlace incompleto y ningún formulario |
 | `enlace vencido: responde 410…` | SPEC-03 RF-03.5 | 410 `ENLACE_EXPIRADO` del backend real y aviso de 72 h |
-| `auditoria.ver abre el panel…` | SPEC-12 (CHR-01) | El guard admite a quien tiene `auditoria.ver` y la consulta responde |
+| `auditoria.ver abre el panel…` | SPEC-12 (CHR-01) | El guard admite a quien tiene `auditoria.ver` y la consulta responde `200` con registros |
 | `Auditoría con sesión de CLIENTE…` | SPEC-12 (CHR-01) | Alerta de permiso sin ninguna llamada a `GET /auditoria` |
 | `Auditoría con sesión de VENDEDOR…` | SPEC-12 (CHR-01) | Ídem con otro rol: permisos diferenciados sobre el mismo endpoint |
 
 ## Casos omitidos (H6-JLL-01)
 
-Tres casos de la aceptación siguen sin poder ejecutarse mientras sus
-dependencias no se fusionen; la suite los omite con el motivo a la vista en
-lugar de fallar.
+Ningún caso de Auditoría sigue omitido: DAV-02 (PR #33 del frontend) y CHR-01
+(`GET /api/v1/auditoria`, PR #112 del backend) se fusionaron el 6-dic-2026, así
+que los tres tests de permisos corren y la consulta del administrador exige
+`200`. Queda identificado lo que se valida fuera de esta suite:
 
-| Caso | Falta | Cómo se omite |
-|---|---|---|
-| Ruta de Auditoría (`/admin/auditoria`) | DAV-02 — PR #33 del frontend | `test.skip` con motivo si el SPA la redirige al destino por defecto |
-| Consulta del panel con registros | CHR-01 — `GET /api/v1/auditoria` sin PR | Anotación `omitido` si la consulta responde 404 |
-| Activación recuperable (reemitir el enlace) | EVA-01 — PR #110 del backend | Sin spec: la reemisión aún no existe; el enlace vencido sí está cubierto |
+| Caso | Dónde se valida |
+|---|---|
+| Activación recuperable (reemitir el enlace) | PR #110 del backend (EVA-01): sus pruebas de integración; aquí el enlace vencido cubre el `410 ENLACE_EXPIRADO` |
 
 ## Requisitos
 
