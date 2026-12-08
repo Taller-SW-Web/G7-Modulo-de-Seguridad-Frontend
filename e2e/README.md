@@ -3,8 +3,11 @@
 Suite Playwright de la FEAT-12 (`feat/EP-02-seguridad-e2e`): login de cliente,
 login de administración con OTP leído del receptor de correo de pruebas,
 renovación silenciosa, logout y guards de ruta (sin sesión y sin permiso).
+En H6-JLL-01 se añaden el enlace de activación vencido y los permisos
+diferenciados de Auditoría.
 Fuentes: plan H4 §3, tablero `tareas/hito-4/jose-limachi/TAREAS.md`, FRONT-00,
-FRONT-01 y FRONT-04.
+FRONT-01 y FRONT-04; en H6, `plan/hito-6/` y
+`tareas/hito-6/jose-limachi/TAREAS.md`.
 
 ## Casos
 
@@ -16,6 +19,22 @@ FRONT-01 y FRONT-04.
 | `refresh silencioso…` | FRONT-00 UI-00.1 | `POST /auth/refresh` previo a una mutación, con token nuevo y sin salir de la pantalla |
 | `logout cierra la sesión…` | FRONT-00 §1.3 | `POST /auth/logout`, aviso «Cerraste sesión.» y redirección posterior |
 | `ruta de administración con sesión de CLIENTE…` | FRONT-00 UI-00.6 | Alerta de permiso sin ninguna llamada a `GET /usuarios` |
+| `enlace incompleto: sin token…` | SPEC-03 RF-03.5 | Aviso de enlace incompleto y ningún formulario |
+| `enlace vencido: responde 410…` | SPEC-03 RF-03.5 | 410 `ENLACE_EXPIRADO` del backend real y aviso de 72 h |
+| `auditoria.ver abre el panel…` | SPEC-12 (CHR-01) | El guard admite a quien tiene `auditoria.ver` y la consulta responde `200` con registros |
+| `Auditoría con sesión de CLIENTE…` | SPEC-12 (CHR-01) | Alerta de permiso sin ninguna llamada a `GET /auditoria` |
+| `Auditoría con sesión de VENDEDOR…` | SPEC-12 (CHR-01) | Ídem con otro rol: permisos diferenciados sobre el mismo endpoint |
+
+## Casos omitidos (H6-JLL-01)
+
+Ningún caso de Auditoría sigue omitido: DAV-02 (PR #33 del frontend) y CHR-01
+(`GET /api/v1/auditoria`, PR #112 del backend) se fusionaron el 6-dic-2026, así
+que los tres tests de permisos corren y la consulta del administrador exige
+`200`. Queda identificado lo que se valida fuera de esta suite:
+
+| Caso | Dónde se valida |
+|---|---|
+| Activación recuperable (reemitir el enlace) | PR #110 del backend (EVA-01): sus pruebas de integración; aquí el enlace vencido cubre el `410 ENLACE_EXPIRADO` |
 
 ## Requisitos
 
@@ -23,6 +42,8 @@ FRONT-01 y FRONT-04.
 - Stack de pruebas levantado (ver abajo): PostgreSQL, backend con cuentas
   fixture y receptor de correo SMTP/API.
 - `npx playwright install chromium` la primera vez (navegador de pruebas).
+- `psql` en el PATH y sus variables `PG*` (o las `E2E_DB_*` de `stack.yml`)
+  para el fixture del enlace vencido; sin ellas solo se omite ese caso.
 
 ## 1. Stack de pruebas
 
@@ -67,6 +88,7 @@ npm run e2e                    # informe: npm run e2e:informe
 | `E2E_BASE_URL` | no | `http://localhost:5173` (arranca `vite dev`) |
 | `E2E_CORREO_CLIENTE` | no | `cliente.a@fixtures.g7.test` |
 | `E2E_CORREO_ADMIN` | no | `admin@fixtures.g7.test` |
+| `E2E_CORREO_VENDEDOR` | no | `vendedor.v@fixtures.g7.test` |
 | `E2E_CORREO_API` | no | `http://localhost:8025` |
 
 Ninguna credencial vive en el repo: las cuentas son fixtures (`@fixtures.g7.test`)
@@ -77,7 +99,15 @@ API de Mailpit (`/api/v1/messages`, `/api/v1/message/{id}`).
 
 - El informe HTML queda en `playwright-report/` y las trazas de fallo en
   `test-results/` (ignorados por Git); la evidencia resumida se adjunta en
-  `docs/evidencia/h4/FEAT-12.md`.
+  `docs/evidencia/h4/FEAT-12.md` y la de H6-JLL-01 en `docs/evidencia/h6/`
+  (fila «Seguridad»: SHA, ejecución de CI y resultados de aceptación).
+- **Fixture del enlace vencido** (H6-JLL-01): la SPA no puede fabricarlo. El
+  backend emite con 72 h de vigencia y reemitir marca el anterior como
+  usado —`ENLACE_YA_USADO`—, nunca como vencido. `enlaceActivacionVencido`
+  inserta con `psql` el hash SHA-256 de un valor claro generado en el momento,
+  con `creado_en` y `expiracion` en el pasado porque la restricción
+  `expiracion > creado_en` lo exige. Sin `psql` o sin conexión el caso se omite
+  con el motivo, en vez de fallar.
 - **Contra el despliegue** (`E2E_BASE_URL` definida y sin `E2E_CORREO_API`) el
   caso de administración se omite: el OTP llega a un buzón real que la suite no
   lee. Ese caso lo cubre el job «E2E Playwright en entorno aislado» del backend,
