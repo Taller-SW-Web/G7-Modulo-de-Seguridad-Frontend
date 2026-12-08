@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test'
 import {
   CORREO_CLIENTE,
   CORREO_VENDEDOR,
+  HAY_RECEPTOR_CORREO,
   contrasenaDeFixtures,
   esperarDestinoTrasSesion,
   iniciarSesion,
@@ -14,6 +15,7 @@ import {
 } from './ayudas'
 
 test('auditoria.ver abre el panel y la consulta responde con registros', async ({ page, request }) => {
+  test.skip(!HAY_RECEPTOR_CORREO, 'Sin receptor de correo de pruebas: se cubre en el E2E aislado.')
   await iniciarSesionAdministrador(page, request)
   await navegarEnSpa(page, '/admin/auditoria')
   await expect(page).toHaveURL(/\/admin\/auditoria/)
@@ -37,6 +39,7 @@ test('Auditoría con sesión de CLIENTE queda bloqueada sin pedir datos', async 
 })
 
 test('Auditoría con sesión de VENDEDOR queda bloqueada sin pedir datos', async ({ page }) => {
+  test.skip(Boolean(process.env.E2E_BASE_URL), 'La cuenta fixture de vendedor pertenece al E2E aislado.')
   // VENDEDOR solo tiene `cliente.registrar` y `cliente.buscar` (SPEC-11): es la
   // cuenta que diferencia permisos sobre el mismo endpoint.
   await iniciarSesion(page, CORREO_VENDEDOR, contrasenaDeFixtures())
