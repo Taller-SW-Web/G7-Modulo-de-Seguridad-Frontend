@@ -58,6 +58,11 @@ describe('FEAT-13 alta administrativa (FRONT-11)', () => {
     expect(screen.getByText(/Sin rol/, { selector: 'p' })).toBeTruthy()
   })
 
+  it('H6-EVA-02: explica cómo reenviar el enlace a quien no activó su cuenta', async () => {
+    renderizar({}, '/admin/usuarios/nuevo', sesion())
+    expect(await screen.findByText(TEXTOS_ALTA.reenvio)).toBeTruthy()
+  })
+
   it('UI-11.5: CLIENTE no aparece entre los roles', async () => {
     renderizar({}, '/admin/usuarios/nuevo', sesion())
     const opciones = Array.from((await screen.findByLabelText(/^Rol/) as HTMLSelectElement).options).map((o) => o.value)

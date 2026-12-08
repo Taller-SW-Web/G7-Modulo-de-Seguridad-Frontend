@@ -2,7 +2,7 @@
 // Llega con el token del enlace del correo, que se quita de la URL al cargar (FRONT-00 §1.5). El titular
 // define su contraseña con la política de SPEC-07 y acepta los términos; nadie más llegó a conocerla.
 import { Alert, Anchor, Button, Checkbox, Container, Paper, PasswordInput, Stack, Text, Title } from '@mantine/core'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { MedidorPassword } from '../../componentes/MedidorPassword'
 import type { Api } from '../../shared/api'
@@ -11,13 +11,16 @@ import { enmascararCorreo } from '../../shared/enmascararCorreo'
 import { ApiError, mensajeDeError } from '../../shared/errores'
 import { useSesion } from '../../shared/sesion'
 import type { PoliticaPassword } from '../../shared/tipos'
+import estilos from './activacion.module.css'
 
 export const TEXTOS_ACTIVACION = {
   activada: 'Tu cuenta quedó activa. Ya puedes iniciar sesión.',
-  // El alta con el mismo correo responde 409 mientras el PO decide si reenvía el enlace (revisión de Luis en #28).
-  vencido: 'Este enlace venció: los enlaces de activación duran 72 horas. Contacta al administrador de la plataforma para revisar tu activación.',
-  yaUsado: 'Este enlace ya se usó. Si ya activaste tu cuenta, inicia sesión.',
-  incompleto: 'El enlace está incompleto. Ábrelo de nuevo desde el correo que recibiste.',
+  // H6-EVA-02: el administrador reemite el enlace repitiendo el alta con el mismo correo (H6-EVA-01, ESC-03.14).
+  vencido: 'Este enlace venció: los enlaces de activación duran 72 horas. Pide al administrador de la plataforma que te envíe uno nuevo; te llegará al mismo correo.',
+  // También es la respuesta del enlace anterior cuando se reemitió otro (ESC-03.15): la persona quizá no lo usó.
+  yaUsado: 'Este enlace ya se usó o fue reemplazado por uno más reciente. Si ya activaste tu cuenta, inicia sesión. Si no, abre el último correo «Activa tu cuenta» que recibiste.',
+  incompleto: 'El enlace está incompleto. Ábrelo de nuevo desde el correo «Activa tu cuenta». Si ya no lo tienes, pide al administrador de la plataforma que te envíe otro.',
+  cargandoReglas: 'Cargando las reglas de contraseña…',
   terminos: 'Debes aceptar los términos y el tratamiento de tus datos personales para activar tu cuenta.',
   otraSesion: 'En este navegador hay otra sesión abierta. Ciérrala para entrar con la cuenta que acabas de activar.',
 } as const
@@ -30,6 +33,7 @@ export function ActivacionCuentaPage({ api }: { api: Api }) {
   const { estado: sesion, cerrarSesion } = useSesion()
   const [token] = useState(() => new URLSearchParams(location.search).get('token')?.trim() ?? '')
   const [politica, setPolitica] = useState<PoliticaPassword | null>(null)
+  const [cargandoPolitica, setCargandoPolitica] = useState(true)
   const [contrasena, setContrasena] = useState('')
   const [repetir, setRepetir] = useState('')
   const [acepta, setAcepta] = useState(false)
@@ -40,6 +44,9 @@ export function ActivacionCuentaPage({ api }: { api: Api }) {
   const [general, setGeneral] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [final, setFinal] = useState<Final | null>(null)
+  const campoContrasena = useRef<HTMLInputElement>(null)
+  const campoRepetir = useRef<HTMLInputElement>(null)
+  const campoTerminos = useRef<HTMLInputElement>(null)
 
   // El token solo queda en memoria: se quita de la barra de direcciones y del historial.
   useEffect(() => {
@@ -49,7 +56,11 @@ export function ActivacionCuentaPage({ api }: { api: Api }) {
 
   useEffect(() => {
     const control = new AbortController()
-    api.politicaPassword(control.signal).then(setPolitica).catch(() => setPolitica(null))
+    // Mientras carga no se muestra el aviso de «no pudimos cargar las reglas»: solo si de verdad falla.
+    api.politicaPassword(control.signal)
+      .then(setPolitica)
+      .catch(() => setPolitica(null))
+      .finally(() => { if (!control.signal.aborted) setCargandoPolitica(false) })
     return () => control.abort()
   }, [api])
 
@@ -63,7 +74,11 @@ export function ActivacionCuentaPage({ api }: { api: Api }) {
     setErrorContrasena(faltaContrasena)
     setErrorRepetir(noCoinciden)
     setErrorTerminos(sinTerminos)
-    if (faltaContrasena || noCoinciden || sinTerminos) return
+    if (faltaContrasena || noCoinciden || sinTerminos) {
+      const primero = faltaContrasena ? campoContrasena : noCoinciden ? campoRepetir : campoTerminos
+      primero.current?.focus()
+      return
+    }
     setEnviando(true)
     try {
       await api.activarCuenta(token, contrasena)
@@ -72,6 +87,7 @@ export function ActivacionCuentaPage({ api }: { api: Api }) {
       if (error instanceof ApiError && error.code === 'POLITICA_INCUMPLIDA') {
         setRechazadas(new Set((error.problem.errores ?? []).map((item) => item.regla ?? '').filter(Boolean)))
         setErrorContrasena('La contraseña no cumple las reglas marcadas.')
+        campoContrasena.current?.focus()
       } else if (error instanceof ApiError && error.code === 'ENLACE_EXPIRADO') {
         setFinal('vencido')
       } else if (error instanceof ApiError && (error.code === 'ENLACE_YA_USADO' || error.status === 410)) {
@@ -92,7 +108,12 @@ export function ActivacionCuentaPage({ api }: { api: Api }) {
 
   let contenido
   if (!token) {
-    contenido = <Alert color="yellow" role="alert">{TEXTOS_ACTIVACION.incompleto}</Alert>
+    contenido = (
+      <Stack gap="md">
+        <Alert color="yellow" role="alert">{TEXTOS_ACTIVACION.incompleto}</Alert>
+        <Anchor component={Link} to="/login" size="sm">Ir a iniciar sesión</Anchor>
+      </Stack>
+    )
   } else if (final === 'activada') {
     contenido = (
       <Stack gap="md">
@@ -123,16 +144,25 @@ export function ActivacionCuentaPage({ api }: { api: Api }) {
           </Text>
           {general && <Alert color="red" role="alert">{general}</Alert>}
           <PasswordInput
+            ref={campoContrasena}
             label="Contraseña"
+            classNames={{ input: estilos.campo }}
+            aria-invalid={Boolean(errorContrasena)}
+            visibilityToggleButtonProps={{ 'aria-label': 'Mostrar contraseña' }}
             autoComplete="new-password"
             value={contrasena}
             onChange={(e) => { setContrasena(e.currentTarget.value); setRechazadas(new Set()); setErrorContrasena(null) }}
             error={errorContrasena}
             required
           />
-          <MedidorPassword politica={politica} valor={contrasena} rechazadas={rechazadas} />
+          {cargandoPolitica
+            ? <Text size="sm" c="dimmed">{TEXTOS_ACTIVACION.cargandoReglas}</Text>
+            : <MedidorPassword politica={politica} valor={contrasena} rechazadas={rechazadas} />}
           <PasswordInput
+            ref={campoRepetir}
             label="Repite la contraseña"
+            classNames={{ input: estilos.campo }}
+            aria-invalid={Boolean(errorRepetir)}
             autoComplete="new-password"
             value={repetir}
             onChange={(e) => { setRepetir(e.currentTarget.value); setErrorRepetir(null) }}
@@ -141,6 +171,8 @@ export function ActivacionCuentaPage({ api }: { api: Api }) {
             visibilityToggleButtonProps={{ 'aria-label': 'Mostrar confirmación' }}
           />
           <Checkbox
+            ref={campoTerminos}
+            aria-invalid={Boolean(errorTerminos)}
             label={<>Acepto los <EnlaceTerminos /> y el tratamiento de mis datos personales conforme a la Ley N.º 29733.</>}
             checked={acepta}
             onChange={(e) => { setAcepta(e.currentTarget.checked); setErrorTerminos(null) }}

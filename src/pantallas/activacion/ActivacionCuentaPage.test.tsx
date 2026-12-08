@@ -50,6 +50,45 @@ describe('FEAT-13 activación de cuenta (SPEC-03 RF-03.5, issue #36)', () => {
     expect(servicios.activarCuenta).not.toHaveBeenCalled()
   })
 
+  it('H6-EVA-02: al enviar con errores lleva el foco al primer campo inválido y lo marca', async () => {
+    const user = userEvent.setup()
+    renderizar(api(), '/activar-cuenta?token=tok-123')
+    const contrasena = await screen.findByLabelText(/^Contraseña/)
+    const enviar = screen.getByRole('button', { name: 'Activar mi cuenta' })
+    expect(contrasena.getAttribute('aria-invalid')).not.toBe('true')
+
+    await user.click(enviar)
+    expect(document.activeElement).toBe(contrasena)
+    expect(contrasena.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByRole('checkbox').getAttribute('aria-invalid')).toBe('true')
+
+    await user.type(contrasena, CLAVE)
+    await user.click(enviar)
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Repite la contraseña/))
+
+    await user.type(screen.getByLabelText(/^Repite la contraseña/), CLAVE)
+    await user.click(enviar)
+    expect(document.activeElement).toBe(screen.getByRole('checkbox'))
+  })
+
+  it('H6-EVA-02: mientras cargan las reglas no avisa de un fallo; si fallan, sí', async () => {
+    let fallar: (motivo: Error) => void = () => {}
+    const politicaPassword = vi.fn().mockReturnValue(new Promise((_, rechazar) => { fallar = rechazar }))
+    renderizar({ ...api(), politicaPassword }, '/activar-cuenta?token=tok-123')
+
+    expect(await screen.findByText(TEXTOS_ACTIVACION.cargandoReglas)).toBeTruthy()
+    expect(screen.queryByText(/No pudimos cargar las reglas/)).toBeNull()
+    fallar(new Error('sin red'))
+    expect(await screen.findByText(/No pudimos cargar las reglas/)).toBeTruthy()
+  })
+
+  it('los dos botones para ver la contraseña se anuncian en español', async () => {
+    renderizar(api(), '/activar-cuenta?token=tok-123')
+    expect(await screen.findByRole('button', { name: 'Mostrar contraseña', hidden: true })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Mostrar confirmación', hidden: true })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /toggle/i, hidden: true })).toBeNull()
+  })
+
   it('ESC-03.4: 422 marca las reglas incumplidas y deja el formulario para reintentar', async () => {
     const user = userEvent.setup()
     const servicios = api(vi.fn().mockRejectedValue(new ApiError(422, { status: 422, code: 'POLITICA_INCUMPLIDA',
@@ -60,6 +99,7 @@ describe('FEAT-13 activación de cuenta (SPEC-03 RF-03.5, issue #36)', () => {
 
     expect(await screen.findByText('La contraseña no cumple las reglas marcadas.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Activar mi cuenta' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Contraseña/))
   })
 
   it.each([
@@ -72,6 +112,7 @@ describe('FEAT-13 activación de cuenta (SPEC-03 RF-03.5, issue #36)', () => {
     await completar(user)
 
     expect(await screen.findByText(texto)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ir a iniciar sesión' }).getAttribute('href')).toBe('/login')
     expect(screen.queryByRole('button', { name: 'Activar mi cuenta' })).toBeNull()
   })
 
@@ -103,6 +144,7 @@ describe('FEAT-13 activación de cuenta (SPEC-03 RF-03.5, issue #36)', () => {
   it('sin token avisa que el enlace está incompleto', async () => {
     renderizar(api(), '/activar-cuenta')
     expect(await screen.findByText(TEXTOS_ACTIVACION.incompleto)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ir a iniciar sesión' }).getAttribute('href')).toBe('/login')
     expect(screen.queryByLabelText(/^Contraseña/)).toBeNull()
   })
 })

@@ -1,0 +1,6 @@
+/* Con error, el borde rojo de Mantine no cambia al enfocar: sin este contorno no se ve dónde está el foco
+   (H6-VAL-01). */
+.campo:focus-within {
+  outline: 2px solid var(--mantine-color-text);
+  outline-offset: 2px;
+}
