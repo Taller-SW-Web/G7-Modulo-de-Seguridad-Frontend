@@ -16,6 +16,8 @@ export const TEXTOS_ALTA = {
   creada: 'Cuenta creada, pendiente de activación. Su titular recibirá un enlace válido por 72 horas.',
   gestion: 'Al activar la cuenta, este rol exige segundo factor y caducidad de contraseña según la política vigente.',
   correoNoDisponible: 'Ese correo no se puede usar para una cuenta nueva.',
+  // H6-EVA-02: es el camino al que remite la pantalla de activación cuando el enlace venció (ESC-03.14).
+  reenvio: 'Si una persona no llegó a activar su cuenta, repite el alta con el mismo correo: recibirá un enlace nuevo y el anterior dejará de servir. Se conservan su nombre y su rol.',
 } as const
 
 const INICIALES: ValoresAlta = { correo: '', nombres: '', apellidos: '', rol: '' }
@@ -126,6 +128,7 @@ export function AdminAltaPage({ api }: { api: Api }) {
                   No defines ninguna contraseña: la persona recibirá por correo un enlace para activar su cuenta,
                   elegir su contraseña y aceptar los términos.
                 </Text>
+                <Text size="sm" c="dimmed">{TEXTOS_ALTA.reenvio}</Text>
                 {general && (
                   <Alert color="red" role="alert">
                     {general}
