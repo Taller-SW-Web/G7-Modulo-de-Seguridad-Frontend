@@ -108,8 +108,11 @@ API de Mailpit (`/api/v1/messages`, `/api/v1/message/{id}`).
   con `creado_en` y `expiracion` en el pasado porque la restricción
   `expiracion > creado_en` lo exige. Sin `psql` o sin conexión el caso se omite
   con el motivo, en vez de fallar.
+- **Auditoría por rol:** el guard de CLIENTE también se ejecuta contra Render.
+  VENDEDOR se verifica en el job aislado con la cuenta fixture de ese entorno.
 - **Contra el despliegue** (`E2E_BASE_URL` definida y sin `E2E_CORREO_API`) el
-  caso de administración se omite: el OTP llega a un buzón real que la suite no
+  inicio de sesión de administración y la consulta de Auditoría como admin se
+  omiten: el OTP llega a un buzón real que la suite no
   lee. Ese caso lo cubre el job «E2E Playwright en entorno aislado» del backend,
   que levanta Mailpit. Así basta una cuenta `CLIENTE` sin segundo factor
   (`E2E_CORREO_CLIENTE`) y su contraseña (`E2E_CUENTAS_CLAVE`).
